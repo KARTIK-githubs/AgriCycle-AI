@@ -1,31 +1,156 @@
 # AgriCycle AI
 
-AgriCycle AI is a crop-residue planning prototype developed during the 1M1B AI for Sustainability virtual internship. It compares residue-management pathways based on cost, transport distance, machinery availability and user priorities. A Leaflet map supports location-based exploration, and the selected pathway can be turned into an action plan.
+A crop residue management assistant that helps farmers compare alternatives to stubble burning based on their farming conditions, available machinery, budget and sowing deadlines.
 
-## Run locally
+Developed as part of the 1M1B AI for Sustainability Virtual Internship.
 
-Use Node.js and npm.
+**Live Demo:** [agri-cycle-ai-ten.vercel.app](https://agri-cycle-ai-ten.vercel.app/)
 
-```sh
+## About the Project
+
+Farmers in northern India often have a limited window between harvesting paddy and sowing their next crop. Managing leftover crop residue during this period can be difficult, especially when suitable machinery is unavailable or expensive.
+
+AgriCycle was built to address this problem through a structured assessment. It compares different residue management methods, estimates operational costs and recommends options that fit the farmer's requirements.
+
+The project uses a rule-based decision engine rather than an external AI service, keeping recommendations transparent and consistent.
+
+## Features
+
+- Farm assessment based on crop type, acreage, location and sowing dates.
+- Residue management recommendations based on operational feasibility.
+- Estimated management costs and turnaround time.
+- Comparison of alternative management pathways.
+- Interactive map for exploring machinery providers and agricultural resources.
+- Explanations for recommended and excluded options.
+- Step-by-step action plans.
+- English and Hindi language support.
+- Responsive interface for desktop and mobile devices.
+
+## How It Works
+
+The user enters their farm details, available machinery, harvest and sowing dates, and preferred management objective.
+
+The decision engine first checks whether each management pathway is feasible based on:
+
+- Crop compatibility
+- Available time before sowing
+- Machinery requirements
+- Distance from listed equipment providers
+
+Feasible options are then ranked using a weighted scoring algorithm that considers time, machinery, distance, cost, crop suitability and farmer priorities.
+
+The scoring weights change depending on whether the farmer prioritizes lower costs, faster execution, economic value or soil health.
+
+If none of the available pathways meet the requirements, the application returns **No feasible option** and explains the reasons instead of forcing a recommendation.
+
+```mermaid
+flowchart TD
+    A[Farm Assessment] --> B[Feasibility Check]
+    B --> C{Feasible Pathways}
+    C -->|Available| D[Weighted Scoring]
+    C -->|None| E[No Feasible Option]
+    D --> F[Ranked Recommendations]
+    F --> G[Cost and Resource Comparison]
+    G --> H[Action Plan]
+```
+
+## Tech Stack
+
+- **Frontend:** React, TypeScript
+- **Styling:** Tailwind CSS
+- **Build Tool:** Vite
+- **Mapping:** Leaflet
+- **Routing:** React Router
+- **Testing:** Vitest
+- **Deployment:** Vercel
+
+The decision engine runs entirely in the browser. No backend server, database or external AI API is required.
+
+## Running Locally
+
+Clone the repository:
+
+```bash
+git clone https://github.com/KARTIK-githubs/AgriCycle-AI.git
+cd AgriCycle-AI
+```
+
+Install dependencies:
+
+```bash
 npm ci
+```
+
+Start the development server:
+
+```bash
 npm run dev
+```
+
+Run the test suite:
+
+```bash
 npm test
+```
+
+Create a production build:
+
+```bash
 npm run build
 ```
 
-## Try the demo
+## Project Structure
 
-Open the [hosted demo](https://agri-cycle-ai-ten.vercel.app/) or run it locally. From the landing page, load the **12-day sample** to compare feasible options or the **1-day sample** to see why each option is excluded. Both cases are fictional. Adjust the sowing date or farmer priority to compare results.
+```text
+AgriCycle-AI/
+├── src/
+│   ├── data/          # Pathway and resource data
+│   ├── engine/        # Feasibility and scoring logic
+│   ├── services/      # Recommendation explanations
+│   └── ...
+├── docs/             # Product specification and test plan
+├── package.json
+├── vercel.json
+└── README.md
+```
 
-The browser filters by crop, the time required and access to compatible equipment. It ranks only feasible pathways. Costs use per-acre benchmarks and distances are straight-line estimates from district centres.
+The main recommendation algorithm is implemented in [`src/engine/solver.ts`](src/engine/solver.ts).
 
-To preview the production build locally, run `npm run build` and `npm run preview`. For static hosting, serve `dist/`.
+## Demo Scenarios
 
-## Project structure
+The application includes two editable sample assessments:
 
-- [`src/engine/solver.ts`](src/engine/solver.ts) implements pathway scoring.
-- [`src/data`](src/data) contains example pathways and resources.
-- [`docs/PRODUCT_SPEC.md`](docs/PRODUCT_SPEC.md) describes intended workflows.
-- [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md) documents planned verification.
+- **12-day sowing window:** Demonstrates how feasible management options are evaluated and ranked.
+- **1-day sowing window:** Demonstrates how the engine handles situations where no available pathway is feasible.
 
-The prototype uses seeded resource data. Confirm availability and costs locally before acting on an assessment.
+Both scenarios use fictional farm details and can be modified to test different conditions.
+
+## Testing
+
+The December 2026 release passed 33 automated tests covering the application's functionality, including recommendation logic and feasibility constraints.
+
+## Limitations
+
+AgriCycle is currently a decision-support prototype. Resource availability is based on predefined records, and operational costs are estimated using per-acre benchmarks.
+
+Distances are calculated from district centres and represent straight-line distances rather than actual road distances.
+
+Farmers should confirm local machinery availability, prices and agricultural suitability before acting on a recommendation.
+
+## Future Improvements
+
+- Integration with verified machinery and service provider directories.
+- Road-based distance and transportation estimates.
+- Support for additional crops and regions.
+- Field testing with farmers and agricultural experts.
+
+## Sustainability
+
+The project aligns with:
+
+- SDG 12 — Responsible Consumption and Production
+- SDG 13 — Climate Action
+
+## Acknowledgements
+
+Developed during the 1M1B AI for Sustainability Virtual Internship as an exploration of technology-driven solutions for agricultural residue management.
