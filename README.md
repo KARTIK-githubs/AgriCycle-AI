@@ -13,6 +13,14 @@ npm test
 npm run build
 ```
 
+## Try the demo
+
+Open the [hosted demo](https://agri-cycle-ai-ten.vercel.app/) or run it locally. From the landing page, load the **12-day sample** to compare feasible options or the **1-day sample** to see why each option is excluded. Both cases are fictional. Adjust the sowing date or farmer priority to compare results.
+
+The browser filters by crop, the time required and access to compatible equipment. It ranks only feasible pathways. Costs use per-acre benchmarks and distances are straight-line estimates from district centres.
+
+To preview the production build locally, run `npm run build` and `npm run preview`. For static hosting, serve `dist/`.
+
 ## Project structure
 
 - [`src/engine/solver.ts`](src/engine/solver.ts) implements pathway scoring.
