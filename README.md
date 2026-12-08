@@ -1,3 +1,4 @@
+
 # AgriCycle AI
 
 A crop residue management assistant that helps farmers compare alternatives to stubble burning based on their farming conditions, available machinery, budget and sowing deadlines.
@@ -45,28 +46,32 @@ If none of the available pathways meet the requirements, the application returns
 
 ```mermaid
 flowchart TD
-    A[Farm Assessment] --> B[Feasibility Check]
-    B --> C{Feasible Pathways}
-    C -->|Available| D[Weighted Scoring]
-    C -->|None| E[No Feasible Option]
-    D --> F[Ranked Recommendations]
-    F --> G[Cost and Resource Comparison]
-    G --> H[Action Plan]
+    A["Farm Assessment"] --> B["Feasibility Check"]
+    B --> C{"Feasible pathways?"}
+    C -->|Yes| D["Weighted Scoring"]
+    C -->|No| E["No Feasible Option"]
+    D --> F["Ranked Recommendations"]
+    F --> G["Cost and Resource Comparison"]
+    G --> H["Action Plan"]
 ```
 
 ## Tech Stack
 
-- **Frontend:** React, TypeScript
-- **Styling:** Tailwind CSS
-- **Build Tool:** Vite
-- **Mapping:** Leaflet
-- **Routing:** React Router
-- **Testing:** Vitest
-- **Deployment:** Vercel
+| Component | Technology |
+|---|---|
+| Frontend | React, TypeScript |
+| Styling | Tailwind CSS |
+| Build Tool | Vite |
+| Mapping | Leaflet |
+| Routing | React Router |
+| Testing | Vitest |
+| Deployment | Vercel |
 
 The decision engine runs entirely in the browser. No backend server, database or external AI API is required.
 
 ## Running Locally
+
+Make sure Node.js, npm and Git are installed.
 
 Clone the repository:
 
@@ -87,6 +92,8 @@ Start the development server:
 npm run dev
 ```
 
+Open the local URL displayed in the terminal.
+
 Run the test suite:
 
 ```bash
@@ -97,6 +104,12 @@ Create a production build:
 
 ```bash
 npm run build
+```
+
+Preview the production build:
+
+```bash
+npm run preview
 ```
 
 ## Project Structure
@@ -110,11 +123,12 @@ AgriCycle-AI/
 │   └── ...
 ├── docs/             # Product specification and test plan
 ├── package.json
-├── vercel.json
 └── README.md
 ```
 
 The main recommendation algorithm is implemented in [`src/engine/solver.ts`](src/engine/solver.ts).
+
+Additional project documentation is available in the [`docs`](docs/) directory.
 
 ## Demo Scenarios
 
@@ -127,7 +141,9 @@ Both scenarios use fictional farm details and can be modified to test different 
 
 ## Testing
 
-The December 2026 release passed 33 automated tests covering the application's functionality, including recommendation logic and feasibility constraints.
+The project includes automated tests for the recommendation engine and its core functionality.
+
+The tests cover important cases such as crop compatibility, sowing deadlines, machinery requirements, provider distance constraints and assessments with no feasible options.
 
 ## Limitations
 
@@ -140,17 +156,18 @@ Farmers should confirm local machinery availability, prices and agricultural sui
 ## Future Improvements
 
 - Integration with verified machinery and service provider directories.
+- Real-time equipment availability.
 - Road-based distance and transportation estimates.
 - Support for additional crops and regions.
 - Field testing with farmers and agricultural experts.
 
 ## Sustainability
 
-The project aligns with:
+The project aligns with the following United Nations Sustainable Development Goals:
 
 - SDG 12 — Responsible Consumption and Production
 - SDG 13 — Climate Action
 
 ## Acknowledgements
 
-Developed during the 1M1B AI for Sustainability Virtual Internship as an exploration of technology-driven solutions for agricultural residue management.
+Developed during the 1M1B AI for Sustainability Virtual Internship, with a focus on practical technology solutions for agricultural residue management.
