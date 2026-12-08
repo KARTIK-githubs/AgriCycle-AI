@@ -52,10 +52,11 @@ export const ResourcesPage: React.FC = () => {
   };
 
   // Farmer Reference Coordinates
-  const farmerDistrict = currentAssessment?.district || 'Karnal';
+  const requestedDistrict = currentAssessment?.district;
+  const farmerDistrict = requestedDistrict && DISTRICT_CENTROIDS[requestedDistrict] ? requestedDistrict : 'Karnal';
   const farmCoordinates = DISTRICT_CENTROIDS[farmerDistrict] || DISTRICT_CENTROIDS['Karnal'];
-  const farmLabel = currentAssessment ? `${currentAssessment.village}, ${currentAssessment.district}` : 'Taraori, Karnal';
-  const farmLabelHi = currentAssessment ? `${currentAssessment.village}, ${currentAssessment.district}` : 'तरावड़ी, करनाल';
+  const farmLabel = `${farmerDistrict} district centre`;
+  const farmLabelHi = `${farmerDistrict} जिला केंद्र`;
 
   // Active Selected Pathway Definition
   const activePathway = useMemo(() => {
@@ -174,7 +175,7 @@ export const ResourcesPage: React.FC = () => {
               <span>
                 {lang === 'hi'
                   ? 'वर्तमान में कोई सक्रिय खेत आकलन नहीं है। करनाल डेमो डेटा का उपयोग किया जा रहा है।'
-                  : 'Viewing with default regional sample coordinates (Karnal, Haryana). Complete an assessment for precise distances.'}
+                  : 'Showing sample distances from the Karnal district centre. Select a district to use its centre.'}
               </span>
               <button
                 type="button"
@@ -533,7 +534,7 @@ export const ResourcesPage: React.FC = () => {
                         <div className="text-right flex-shrink-0">
                           <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
                             <MapPin className="w-3 h-3" />
-                            <span>~{res.calculatedDistanceKm} km</span>
+                            <span>~{res.calculatedDistanceKm} km {lang === 'hi' ? 'सीधी दूरी' : 'straight-line'}</span>
                           </span>
                           <span className="block text-[9px] text-stone-400 mt-0.5">
                             {lang === 'hi' ? 'अनुमानित दूरी' : 'approx. distance'}
@@ -577,7 +578,7 @@ export const ResourcesPage: React.FC = () => {
                       {/* Contact Phone & Actions */}
                       <div className="pt-2 border-t border-stone-200 flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div>
-                          {res.contactPhone ? (
+                          {isPublic && res.contactPhone ? (
                             <div className="flex items-center gap-1 text-agri-dark font-medium">
                               <Phone className="w-3.5 h-3.5 text-agri-primary" />
                               <a

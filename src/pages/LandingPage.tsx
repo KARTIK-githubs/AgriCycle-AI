@@ -67,6 +67,11 @@ export const LandingPage: React.FC = () => {
                 </button>
               </div>
 
+              <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold">
+                <Link className="underline" to="/assess?sample=standard">{language === 'hi' ? '12 दिन का नमूना' : 'Try a 12-day sample'}</Link>
+                <Link className="underline" to="/assess?sample=tight">{language === 'hi' ? '1 दिन का नमूना' : 'Try a 1-day sample'}</Link>
+              </div>
+
               {/* Advisory note */}
               <div className="pt-3 flex items-start space-x-2 text-xs text-soil-600">
                 <span className="font-mono text-harvest-amber font-bold text-sm leading-none">•</span>

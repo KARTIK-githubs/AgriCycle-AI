@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { useAssessment, calculateWindowDays } from '../context/AssessmentContext';
@@ -21,33 +21,38 @@ import { Container } from '../components/ui/Container';
 export const ResidueAssessmentPage: React.FC = () => {
   const { language, t } = useLanguage();
   const { currentUser } = useAuth();
-  const { saveAssessment } = useAssessment();
+  const { saveAssessment, currentAssessment } = useAssessment();
   const navigate = useNavigate();
+  const [query] = useSearchParams();
+  const sample = query.get('sample');
+  const tightSample = sample === 'tight';
+  const hasSample = tightSample || sample === 'standard';
+  const previous = query.get('edit') === 'current' ? currentAssessment : null;
 
   // Helper dates (default: harvest 2 days ago, sowing in 12 days)
   const defaultHarvestDate = new Date();
-  defaultHarvestDate.setDate(defaultHarvestDate.getDate() - 1);
+  defaultHarvestDate.setUTCDate(defaultHarvestDate.getUTCDate() - 1);
   const defaultHarvestStr = defaultHarvestDate.toISOString().split('T')[0];
 
   const defaultSowingDate = new Date();
-  defaultSowingDate.setDate(defaultSowingDate.getDate() + 11);
+  defaultSowingDate.setUTCDate(defaultSowingDate.getUTCDate() + (tightSample ? 0 : 11));
   const defaultSowingStr = defaultSowingDate.toISOString().split('T')[0];
 
   // Form State initialized with realistic demo baseline
-  const [crop, setCrop] = useState<CropType>('paddy');
-  const [customCropName, setCustomCropName] = useState('');
-  const [acreage, setAcreage] = useState<string>(currentUser.acreage ? String(currentUser.acreage) : '8');
+  const [crop, setCrop] = useState<CropType>(previous?.crop ?? 'paddy');
+  const [customCropName, setCustomCropName] = useState(previous?.customCropName ?? '');
+  const [acreage, setAcreage] = useState<string>(String(previous?.acreage ?? (hasSample ? 8 : currentUser.acreage || 8)));
   const [residueTonnes, setResidueTonnes] = useState<string>(
-    currentUser.defaultResidueTonnes ? String(currentUser.defaultResidueTonnes) : '5.0'
+    String(previous?.residueTonnes ?? (hasSample ? 5 : currentUser.defaultResidueTonnes || 5))
   );
-  const [state, setState] = useState(currentUser.location.state || 'Haryana');
-  const [district, setDistrict] = useState(currentUser.location.district || 'Karnal');
-  const [village, setVillage] = useState(currentUser.location.village || 'Taraori Rural');
-  const [harvestDate, setHarvestDate] = useState(defaultHarvestStr);
-  const [sowingDate, setSowingDate] = useState(defaultSowingStr);
-  const [machineryOwned, setMachineryOwned] = useState<MachineryOwned>('none');
-  const [machineryDetails, setMachineryDetails] = useState('');
-  const [farmerPriority, setFarmerPriority] = useState<FarmerPriority>('lowest_cost');
+  const [state, setState] = useState(previous?.state ?? (hasSample ? 'Haryana' : currentUser.location.state || 'Haryana'));
+  const [district, setDistrict] = useState(previous?.district ?? (hasSample ? 'Karnal' : currentUser.location.district || 'Karnal'));
+  const [village, setVillage] = useState(previous?.village ?? (hasSample ? 'Taraori Rural' : currentUser.location.village || 'Taraori Rural'));
+  const [harvestDate, setHarvestDate] = useState(previous?.harvestDate ?? defaultHarvestStr);
+  const [sowingDate, setSowingDate] = useState(previous?.sowingDate ?? defaultSowingStr);
+  const [machineryOwned, setMachineryOwned] = useState<MachineryOwned>(previous?.machineryOwned ?? 'none');
+  const [machineryDetails, setMachineryDetails] = useState(previous?.machineryDetails ?? '');
+  const [farmerPriority, setFarmerPriority] = useState<FarmerPriority>(previous?.farmerPriority ?? 'lowest_cost');
 
   // Inline Validation Errors state
   const [errors, setErrors] = useState<Record<string, string>>({});

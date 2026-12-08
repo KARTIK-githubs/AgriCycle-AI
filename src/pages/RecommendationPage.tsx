@@ -1,22 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useAssessment } from '../context/AssessmentContext';
-import { generateNarrativeExplanation } from '../services/aiService';
+import { generateLocalFallbackExplanation } from '../services/aiService';
 import { Container } from '../components/ui/Container';
 import { Badge } from '../components/ui/Badge';
 import { 
   Award, 
   Clock, 
   MapPin, 
-  Phone, 
   CheckCircle2, 
   AlertTriangle, 
   Info, 
   ArrowRight, 
   ArrowLeft,
-  Sparkles,
-  Bot,
   XCircle,
   FileCheck
 } from 'lucide-react';
@@ -24,30 +21,6 @@ import {
 export const RecommendationPage: React.FC = () => {
   const { language, t } = useLanguage();
   const { currentAssessment, decisionResult, selectedPathwayId, setSelectedPathwayId } = useAssessment();
-
-  const [aiNarrative, setAiNarrative] = useState<string>('');
-  const [aiSource, setAiSource] = useState<'groq' | 'local_fallback'>('local_fallback');
-  const [loadingAi, setLoadingAi] = useState<boolean>(true);
-
-  // Generate or fetch narrative explanation
-  useEffect(() => {
-    if (!decisionResult) return;
-
-    let isMounted = true;
-    setLoadingAi(true);
-
-    generateNarrativeExplanation(decisionResult, language).then(res => {
-      if (isMounted) {
-        setAiNarrative(res.narrative);
-        setAiSource(res.source);
-        setLoadingAi(false);
-      }
-    });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [decisionResult, language]);
 
   if (!currentAssessment || !decisionResult) {
     return (
@@ -75,6 +48,23 @@ export const RecommendationPage: React.FC = () => {
   }
 
   const rec = decisionResult.primaryRecommendation;
+  if (!rec) {
+    return (
+      <Container size="md" className="py-10">
+        <h1 className="font-serif text-2xl font-bold">{language === 'hi' ? 'कोई व्यवहार्य विकल्प नहीं' : 'No feasible option'}</h1>
+        <ul className="my-5 space-y-3">
+          {decisionResult.excludedPathways.map(({ pathway, exclusionReason, exclusionReasonHi }) => (
+            <li key={pathway.id}>
+              <strong>{language === 'hi' ? pathway.nameHi : pathway.name}</strong>
+              <p>{language === 'hi' ? exclusionReasonHi : exclusionReason}</p>
+            </li>
+          ))}
+        </ul>
+        <Link className="font-semibold underline" to="/assess?edit=current">{language === 'hi' ? 'आकलन संपादित करें' : 'Edit assessment'}</Link>
+      </Container>
+    );
+  }
+  const aiNarrative = generateLocalFallbackExplanation(decisionResult, language);
   const isSelected = selectedPathwayId === rec.pathway.id;
 
   return (
@@ -166,7 +156,7 @@ export const RecommendationPage: React.FC = () => {
             {/* Cost Metric */}
             <div className="p-3.5 bg-parchment-50 border border-field-border rounded-xs">
               <span className="text-soil-500 uppercase text-[11px] block mb-1">
-                {t('estimatedCostLabel')}
+                {language === 'hi' ? 'क्षेत्रफल आधारित लागत' : 'Acreage-based cost estimate'}
               </span>
               <div className="text-lg font-bold text-soil-900 font-serif">
                 ₹{rec.estimatedCostPerAcreINR} <span className="text-xs font-mono font-normal text-soil-600">/ acre</span>
@@ -185,7 +175,7 @@ export const RecommendationPage: React.FC = () => {
                 ~{rec.turnaroundDays} Days
               </div>
               <span className="text-[11px] text-soil-500 font-sans">
-                Fits inside {currentAssessment.windowDays}-day sowing deadline
+                {language === 'hi' ? `बुवाई के लिए ${currentAssessment.windowDays} दिन उपलब्ध हैं` : `Fits the ${currentAssessment.windowDays}-day sowing window`}
               </span>
             </div>
 
@@ -195,20 +185,18 @@ export const RecommendationPage: React.FC = () => {
                 {t('nearestChcLabel')}
               </span>
               <div className="text-sm font-bold text-soil-900 font-sans truncate">
-                {language === 'hi' ? (rec.nearestResource?.nameHi || 'स्थानीय सीएचसी') : (rec.nearestResource?.name || 'Local CHC')}
+                {rec.nearestResource
+                  ? (language === 'hi' ? rec.nearestResource.nameHi : rec.nearestResource.name)
+                  : (language === 'hi' ? 'किराये के प्रदाता की जरूरत नहीं' : 'No hired provider required')}
               </div>
-              <div className="flex items-center justify-between text-[11px] text-soil-600 mt-1">
-                <span className="flex items-center">
-                  <MapPin className="w-3 h-3 mr-0.5 text-agri-forest" />
-                  {rec.distanceKm} km away
-                </span>
-                {rec.nearestResource && (
-                  <span className="font-mono text-agri-forest font-medium flex items-center">
-                    <Phone className="w-3 h-3 mr-0.5" />
-                    {rec.nearestResource.contactPhone}
-                  </span>
-                )}
-              </div>
+              {rec.nearestResource && <p className="text-[11px] text-soil-600 mt-1">
+                {language === 'hi'
+                  ? `जिला केंद्र से ~${rec.distanceKm} किमी की सीधी दूरी।`
+                  : `~${rec.distanceKm} km straight-line from district centre.`}
+                {' '}{rec.nearestResource.verificationStatus === 'demonstration_sample'
+                  ? (language === 'hi' ? 'नमूना सूची' : 'Demo listing')
+                  : (language === 'hi' ? 'सार्वजनिक सूची' : 'Public listing')}
+              </p>}
             </div>
           </div>
 
@@ -297,34 +285,17 @@ export const RecommendationPage: React.FC = () => {
           </div>
         </div>
 
-        {/* 3. SYNTHESIZED NARRATIVE AI EXPLANATION SECTION */}
+        {/* Recommendation summary */}
         <section className="mb-10">
           <div className="bg-parchment-100 border border-field-border p-5 sm:p-6 rounded-xs shadow-ledger">
             <div className="flex items-center justify-between border-b border-field-border pb-3 mb-4 text-xs font-mono">
               <div className="flex items-center space-x-2 text-soil-800">
-                {aiSource === 'groq' ? (
-                  <Sparkles className="w-4 h-4 text-agri-forest" />
-                ) : (
-                  <Bot className="w-4 h-4 text-soil-600" />
-                )}
                 <span className="font-bold uppercase tracking-wider">
-                  {t('aiNarrativeTitle')}
+                  {language === 'hi' ? 'सिफारिश का आधार' : 'Recommendation explanation'}
                 </span>
               </div>
-              <Badge variant="demo">
-                {aiSource === 'groq' ? t('sourceGroqAi') : t('sourceLocalFallback')}
-              </Badge>
             </div>
-
-            {loadingAi ? (
-              <div className="py-6 text-center text-xs font-mono text-soil-500 animate-pulse">
-                Synthesizing agricultural field advisory...
-              </div>
-            ) : (
-              <div className="text-xs sm:text-sm text-soil-800 font-sans leading-relaxed whitespace-pre-line bg-parchment-50 p-4 border border-field-border/70 rounded-xs">
-                {aiNarrative}
-              </div>
-            )}
+            <p className="text-sm leading-relaxed whitespace-pre-line">{aiNarrative}</p>
           </div>
         </section>
 
@@ -377,7 +348,7 @@ export const RecommendationPage: React.FC = () => {
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono mb-4 text-soil-700">
                       <div>
-                        <span className="text-soil-500 text-[10px] uppercase block">Est. Cost</span>
+                        <span className="text-soil-500 text-[10px] uppercase block">{language === 'hi' ? 'क्षेत्रफल आधारित लागत' : 'Acreage-based cost'}</span>
                         ₹{alt.estimatedCostPerAcreINR}/acre (~₹{alt.estimatedCostTotalINR.toLocaleString()})
                       </div>
                       <div>
@@ -386,7 +357,8 @@ export const RecommendationPage: React.FC = () => {
                       </div>
                       <div>
                         <span className="text-soil-500 text-[10px] uppercase block">Nearest Service</span>
-                        {alt.nearestResource?.name || 'Cluster Partner'} ({alt.distanceKm} km)
+                        {alt.nearestResource ? (language === 'hi' ? alt.nearestResource.nameHi : alt.nearestResource.name) : '—'}
+                        {alt.nearestResource?.verificationStatus === 'demonstration_sample' && (language === 'hi' ? ' (नमूना)' : ' (demo)')}
                       </div>
                     </div>
 
