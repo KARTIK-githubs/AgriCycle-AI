@@ -5,7 +5,6 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { useAssessment } from '../context/AssessmentContext';
 import { useLanguage } from '../context/LanguageContext';
-import { SEED_PATHWAYS } from '../data/seedPathways';
 import { SEED_RESOURCES, calculateDistanceKm, DISTRICT_CENTROIDS } from '../data/seedResources';
 import { calculateTargetDate, formatDisplayDate } from '../services/actionPlanService';
 import {
@@ -23,6 +22,7 @@ export const ActionPlanPage: React.FC = () => {
   const navigate = useNavigate();
   const {
     currentAssessment,
+    decisionResult,
     selectedPathwayId,
     selectedResourceId,
     checklist,
@@ -62,13 +62,15 @@ export const ActionPlanPage: React.FC = () => {
 
   // Selected Pathway Details
   const activePathway = useMemo(() => {
-    return SEED_PATHWAYS.find((p) => p.id === selectedPathwayId) || null;
-  }, [selectedPathwayId]);
+    return [decisionResult?.primaryRecommendation, ...(decisionResult?.alternativeOptions ?? [])]
+      .find(option => option?.pathway.id === selectedPathwayId)?.pathway ?? null;
+  }, [selectedPathwayId, decisionResult]);
 
   // Selected Resource Details
   const activeResource = useMemo(() => {
-    return SEED_RESOURCES.find((r) => r.id === selectedResourceId) || null;
-  }, [selectedResourceId]);
+    return SEED_RESOURCES.find(resource => resource.id === selectedResourceId
+      && resource.supportedPathways.some(id => id === activePathway?.id)) ?? null;
+  }, [selectedResourceId, activePathway]);
 
   // Distance calculation
   const resourceDistance = useMemo(() => {
@@ -246,7 +248,7 @@ export const ActionPlanPage: React.FC = () => {
               <span>
                 {lang === 'hi'
                   ? 'इस विकल्प के लिए सीएचसी या बेलर सेवा आवश्यक है। सटीक दूरी व संपर्क हेतु कृपया केंद्र चुनें।'
-                  : 'This pathway requires specialized machinery. Select a local CHC or contractor for verified contact details and travel distance.'}
+                  : 'This pathway requires specialized machinery. Check the sample directory and confirm equipment availability and travel distance directly.'}
               </span>
             </div>
             <Link to="/resources">
@@ -366,7 +368,7 @@ export const ActionPlanPage: React.FC = () => {
                     </span>
                   </div>
 
-                  {activeResource.contactPhone ? (
+                  {activeResource.verificationStatus === 'verified_public' && activeResource.contactPhone ? (
                     <div className="pt-1 flex items-center gap-1.5 text-xs text-agri-dark font-medium">
                       <Phone className="w-3 h-3 text-agri-primary" />
                       <a href={`tel:${activeResource.contactPhone}`} className="hover:underline font-bold">

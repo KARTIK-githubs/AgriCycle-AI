@@ -11,7 +11,7 @@ export interface ScoredPathway {
   estimatedCostTotalINR: number;
   estimatedCostPerAcreINR: number;
   nearestResource?: ResourceEntity;
-  distanceKm: number;
+  distanceKm: number | null;
   turnaroundDays: number;
   scoringFactors: {
     timeScore: number;
@@ -29,7 +29,7 @@ export interface ScoredPathway {
 export interface DecisionResult {
   assessment: AssessmentInput;
   timestamp: string;
-  primaryRecommendation: ScoredPathway;
+  primaryRecommendation: ScoredPathway | null;
   alternativeOptions: ScoredPathway[];
   excludedPathways: ScoredPathway[];
   explanation: {
@@ -51,7 +51,8 @@ export function findNearestResourceForPathway(
   district: string,
   pathwayId: string
 ): { resource: ResourceEntity; distanceKm: number } | null {
-  const farmCoord = DISTRICT_CENTROIDS[district] || DISTRICT_CENTROIDS['Karnal'];
+  const farmCoord = DISTRICT_CENTROIDS[district];
+  if (!farmCoord) return null;
 
   // Filter resources that support this pathway
   const matching = SEED_RESOURCES.filter(r => r.supportedPathways.includes(pathwayId));
@@ -124,34 +125,28 @@ export function evaluateAssessment(assessment: AssessmentInput): DecisionResult 
     }
 
     // Constraint 2: Sowing Time Window Boundary
-    if (feasible && windowDays < pathway.minimumTimeWindowDays) {
+    const requiredDays = Math.max(pathway.minimumTimeWindowDays, pathway.turnaroundDays);
+    if (feasible && windowDays < requiredDays) {
       feasible = false;
-      exclusionReason = `Requires a minimum of ${pathway.minimumTimeWindowDays} days before next sowing, but only ${windowDays} days are available.`;
-      exclusionReasonHi = `इस विकल्प के लिए बुवाई से पहले न्यूनतम ${pathway.minimumTimeWindowDays} दिन चाहिए, जबकि केवल ${windowDays} दिन उपलब्ध हैं।`;
+      exclusionReason = `Requires a minimum of ${requiredDays} days before next sowing, but only ${windowDays} days are available.`;
+      exclusionReasonHi = `इस विकल्प के लिए बुवाई से पहले न्यूनतम ${requiredDays} दिन चाहिए, जबकि केवल ${windowDays} दिन उपलब्ध हैं।`;
     }
 
     // Constraint 3: Resource Search & Distance Radius
-    const nearestInfo = findNearestResourceForPathway(assessment.district, pathway.id);
-    let distanceKm = 10;
-    let nearestResource: ResourceEntity | undefined;
+    const hasSuitableMachinery = matchesOwnedMachinery(assessment.machineryOwned, pathway.id);
+    const requiresProvider = pathway.requiresChcIfNoMachinery && !hasSuitableMachinery;
+    const nearestInfo = requiresProvider ? findNearestResourceForPathway(assessment.district, pathway.id) : null;
+    const nearestResource = nearestInfo?.resource;
+    const distanceKm = nearestInfo?.distanceKm ?? null;
 
-    if (nearestInfo) {
-      nearestResource = nearestInfo.resource;
-      distanceKm = nearestInfo.distanceKm;
-
-      if (matchesOwnedMachinery(assessment.machineryOwned, pathway.id)) {
-        distanceKm = 0; // Owned on-farm
-      }
-
-      if (feasible && distanceKm > pathway.maximumPracticalDistanceKm && assessment.machineryOwned === 'none') {
-        feasible = false;
-        exclusionReason = `Nearest equipment center (${nearestResource.name}) is ${distanceKm} km away, exceeding practical dispatch limit of ${pathway.maximumPracticalDistanceKm} km.`;
-        exclusionReasonHi = `नजदीकी केंद्र (${nearestResource.nameHi}) ${distanceKm} किमी दूर है, जो कार्यक्षेत्र सीमा (${pathway.maximumPracticalDistanceKm} किमी) से बाहर है।`;
-      }
-    } else if (feasible && assessment.machineryOwned === 'none' && pathway.requiresChcIfNoMachinery) {
+    if (feasible && requiresProvider && !nearestInfo) {
       feasible = false;
-      exclusionReason = `No Custom Hiring Centre or equipment operator found in dataset supporting this pathway.`;
-      exclusionReasonHi = `इस क्षेत्र के डेटासेट में इस विकल्प के लिए कोई मशीनरी प्रदाता उपलब्ध नहीं है।`;
+      exclusionReason = 'No compatible equipment provider was found in the sample directory.';
+      exclusionReasonHi = 'नमूना निर्देशिका में उपयुक्त मशीनरी प्रदाता नहीं मिला।';
+    } else if (feasible && nearestInfo && nearestInfo.distanceKm > pathway.maximumPracticalDistanceKm) {
+      feasible = false;
+      exclusionReason = `The nearest listed provider is ${nearestInfo.distanceKm} km in a straight line from the district centre, beyond the ${pathway.maximumPracticalDistanceKm} km limit.`;
+      exclusionReasonHi = `निकटतम सूचीबद्ध प्रदाता जिला केंद्र से सीधी दूरी में ${nearestInfo.distanceKm} किमी दूर है, जो ${pathway.maximumPracticalDistanceKm} किमी की सीमा से अधिक है।`;
     }
 
     // Cost estimation
@@ -201,14 +196,14 @@ export function evaluateAssessment(assessment: AssessmentInput): DecisionResult 
       machineryScore = 1.0; // Owns exact gear
     } else if (assessment.machineryOwned === 'tractor_standard') {
       machineryScore = 0.85; // Can hitch hired implements
-    } else if (distanceKm <= 12) {
+    } else if (distanceKm !== null && distanceKm <= 12) {
       machineryScore = 0.80; // Nearby CHC available
     } else {
       machineryScore = 0.60;
     }
 
     // 3. Proximity / Distance Factor (0.2 to 1.0)
-    const distanceScore = Math.max(0.2, Math.min(1.0, 1.0 - (distanceKm / (pathway.maximumPracticalDistanceKm * 1.2))));
+    const distanceScore = distanceKm === null ? 1 : Math.max(0.2, 1 - distanceKm / (pathway.maximumPracticalDistanceKm * 1.2));
 
     // 4. Operational Cost Factor (0.2 to 1.0 - lower cost = higher score)
     const costScore = Math.max(0.2, Math.min(1.0, 1.0 - ((avgCostPerAcre - 500) / 2000)));
@@ -249,23 +244,13 @@ export function evaluateAssessment(assessment: AssessmentInput): DecisionResult 
     }
 
     if (nearestResource) {
-      keyRationale.push(`${nearestResource.name} is located ${distanceKm} km away with verified equipment.`);
-      keyRationaleHi.push(`${nearestResource.nameHi} आपके गांव से मात्र ${distanceKm} किमी की दूरी पर उपलब्ध है।`);
+      const sample = nearestResource.verificationStatus === 'demonstration_sample';
+      keyRationale.push(`${nearestResource.name} (${sample ? 'demo listing' : 'public listing'}) is approximately ${distanceKm} km in a straight line from the district centre. Confirm availability.`);
+      keyRationaleHi.push(`${nearestResource.nameHi} (${sample ? 'नमूना सूची' : 'सार्वजनिक सूची'}) जिला केंद्र से लगभग ${distanceKm} किमी की सीधी दूरी पर है। उपलब्धता की पुष्टि करें।`);
     }
 
-    if (assessment.farmerPriority === 'lowest_cost') {
-      keyRationale.push(`Estimated hiring expense of ~₹${avgCostPerAcre}/acre aligns with your priority for Lowest Cost.`);
-      keyRationaleHi.push(`लगभग ₹${avgCostPerAcre}/एकड़ का खर्च आपकी न्यूनतम लागत प्राथमिकता के अनुरूप है।`);
-    } else if (assessment.farmerPriority === 'fastest_solution') {
-      keyRationale.push(`Rapid field clearance addresses your urgent turnaround requirement.`);
-      keyRationaleHi.push(`त्वरित कार्य आपकी शीघ्र बुवाई की प्राथमिकता को पूरा करता है।`);
-    } else if (assessment.farmerPriority === 'soil_health') {
-      keyRationale.push(`Retains ~${pathway.carbonRetainedKgPerAcre} kg/acre organic matter to preserve soil fertility.`);
-      keyRationaleHi.push(`प्रति एकड़ ~${pathway.carbonRetainedKgPerAcre} किलो जैविक पदार्थ खेत में सुरक्षित रहता है।`);
-    } else if (assessment.farmerPriority === 'max_economic_value') {
-      keyRationale.push(`Offers direct economic return via straw bale supply to industrial aggregators.`);
-      keyRationaleHi.push(`औद्योगिक केंद्रों को पराली आपूर्ति से नकद आर्थिक लाभ प्रदान करता है।`);
-    }
+    keyRationale.push(`Acreage-based estimate: ₹${avgCostPerAcre}/acre. Actual rates may vary.`);
+    keyRationaleHi.push(`क्षेत्रफल आधारित अनुमान: ₹${avgCostPerAcre}/एकड़। वास्तविक दरें अलग हो सकती हैं।`);
 
     return {
       pathway,
@@ -290,56 +275,17 @@ export function evaluateAssessment(assessment: AssessmentInput): DecisionResult 
 
   const excludedPathways = evaluatedPathways.filter(p => !p.feasible);
 
-  // If no pathway is feasible (extreme scenario), make the safest lowest-risk candidate primary with an alert
-  const primaryRecommendation = feasiblePathways.length > 0
-    ? { ...feasiblePathways[0], isRecommended: true }
-    : { ...evaluatedPathways[0], suitabilityScore: 20, isRecommended: true };
-
+  const best = feasiblePathways[0];
+  const primaryRecommendation = best ? { ...best, isRecommended: true } : null;
   const alternativeOptions = feasiblePathways.slice(1);
-
-  // Synthesize structured narrative explanation
-  const rec = primaryRecommendation;
-  const whyThisOption = [
-    `Fits your available ${windowDays}-day time window before next sowing.`,
-    rec.nearestResource
-      ? `${rec.nearestResource.name} is available within ${rec.distanceKm} km with compatible machinery.`
-      : 'Compatible equipment available within the regional cluster.',
-    `Directly aligns with your selected priority: ${assessment.farmerPriority.replace('_', ' ').toUpperCase()}.`,
-    `Estimated cost of ₹${rec.estimatedCostPerAcreINR}/acre is competitive for ${assessment.district} district.`
-  ];
-
-  const whyThisOptionHi = [
-    `आपकी अगली बुवाई के ${windowDays} दिनों के समय में आसानी से संपन्न होता है।`,
-    rec.nearestResource
-      ? `${rec.nearestResource.nameHi} आपके क्षेत्र में ${rec.distanceKm} किमी पर मशीनरी सहित उपलब्ध है।`
-      : 'स्थानीय क्लस्टर में उपयुक्त मशीनरी उपलब्ध है।',
-    `आपकी चुनी गई प्राथमिकता (${assessment.farmerPriority}) के सबसे अधिक अनुकूल है।`,
-    `₹${rec.estimatedCostPerAcreINR}/एकड़ का अनुमानित खर्च ${assessment.district} जिले के लिए किफायती है।`
-  ];
-
-  const importantConstraints = [
-    'Confirm exact operator availability and booking date with the CHC before commencing harvest.',
-    'Actual field rates may vary slightly based on diesel price and soil moisture conditions.',
-    'Ensure combine harvester leaves even straw spread for optimal seeder penetration.'
-  ];
-
-  const importantConstraintsHi = [
-    'कटाई शुरू करने से पहले संबंधित सीएचसी से मशीन की उपलब्धता और तारीख अवश्य पक्की कर लें।',
-    'डीजल की दरों और खेत की नमी के अनुसार वास्तविक खर्च में थोड़ा अंतर हो सकता है।',
-    'कंबाइन से कटाई के समय पराली का समान फैलाव सुनिश्चित करें ताकि बुवाई में रुकावट न आए।'
-  ];
-
-  const dataAssumptions = [
-    'Hiring rates based on official Punjab & Haryana Agriculture Department custom hiring benchmarks.',
-    'Distances calculated from district centroid to registered Custom Hiring Centres in seed registry.',
-    'Residue volume calculated as ~2.5 tonnes straw per acre for paddy.'
-  ];
-
-  const dataAssumptionsHi = [
-    'किराया दरें पंजाब व हरियाणा कृषि विभाग के आधिकारिक कस्टम हायरिंग मानकों पर आधारित हैं।',
-    'दूरी की गणना जिला मुख्यालय से पंजीकृत कस्टम हायरिंग केंद्रों के आधार पर की गई है।',
-    'पराली की मात्रा धान के लिए लगभग 2.5 टन प्रति एकड़ अनुमानित है।'
-  ];
+  const whyThisOption = best ? [
+    `Estimated turnaround: ${best.turnaroundDays} days within a ${windowDays}-day sowing window.`,
+    ...best.keyRationale,
+  ] : [];
+  const whyThisOptionHi = best ? [
+    `अनुमानित अवधि ${best.turnaroundDays} दिन है और बुवाई के लिए ${windowDays} दिन उपलब्ध हैं।`,
+    ...best.keyRationaleHi,
+  ] : [];
 
   return {
     assessment,
@@ -348,14 +294,18 @@ export function evaluateAssessment(assessment: AssessmentInput): DecisionResult 
     alternativeOptions,
     excludedPathways,
     explanation: {
-      summary: `Based on your ${assessment.crop.toUpperCase()} crop (${assessment.residueTonnes} tonnes) in ${assessment.district} and your ${windowDays}-day sowing window, "${rec.pathway.name}" is the top-ranked feasible pathway.`,
-      summaryHi: `आपके ${assessment.district} जिले में ${assessment.crop} (${assessment.residueTonnes} टन) और ${windowDays} दिन की बुवाई समय सीमा के अनुसार, "${rec.pathway.nameHi}" सबसे उपयुक्त विकल्प के रूप में चयनित हुआ है।`,
+      summary: best
+        ? `For ${assessment.residueTonnes} tonnes of ${assessment.crop} residue on ${acreage} acres, ${best.pathway.name} ranks first for your ${windowDays}-day window.`
+        : 'No feasible option. Review the exclusions and adjust your assessment if your conditions change.',
+      summaryHi: best
+        ? `${acreage} एकड़ में ${assessment.residueTonnes} टन अवशेष और ${windowDays} दिन की अवधि के लिए ${best.pathway.nameHi} पहले स्थान पर है।`
+        : 'कोई व्यवहार्य विकल्प नहीं। कारण देखें और स्थिति बदलने पर आकलन संपादित करें।',
       whyThisOption,
       whyThisOptionHi,
-      importantConstraints,
-      importantConstraintsHi,
-      dataAssumptions,
-      dataAssumptionsHi,
-    }
+      importantConstraints: ['Confirm local rates and equipment availability before starting.'],
+      importantConstraintsHi: ['काम शुरू करने से पहले स्थानीय दरों और मशीनरी की उपलब्धता की पुष्टि करें।'],
+      dataAssumptions: ['Costs are per-acre benchmarks. Provider distances are straight-line estimates from district centres.'],
+      dataAssumptionsHi: ['लागत प्रति एकड़ की नमूना दर पर आधारित है। दूरी जिला केंद्र से सीधी दूरी का अनुमान है।'],
+    },
   };
 }

@@ -138,41 +138,36 @@ export const AssessmentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   const setSelectedPathwayId = (id: string) => {
+    const option = [decisionResult?.primaryRecommendation, ...(decisionResult?.alternativeOptions ?? [])]
+      .find(candidate => candidate?.pathway.id === id);
+    if (!option || id === selectedPathwayId) return;
     setSelectedPathwayIdState(id);
     localStorage.setItem('agricycle_selected_pathway_id', id);
+    const resourceId = option.nearestResource?.id ?? null;
+    setSelectedResourceIdState(resourceId);
+    if (resourceId) localStorage.setItem('agricycle_selected_resource_id', resourceId);
+    else localStorage.removeItem('agricycle_selected_resource_id');
   };
 
   // Re-evaluate whenever currentAssessment changes
   useEffect(() => {
-    if (currentAssessment) {
-      const result = evaluateAssessment(currentAssessment);
-      setDecisionResult(result);
-      if (
-        !selectedPathwayId ||
-        !result.alternativeOptions
-          .concat(result.primaryRecommendation)
-          .some((p) => p.pathway.id === selectedPathwayId)
-      ) {
-        setSelectedPathwayIdState(result.primaryRecommendation.pathway.id);
-        localStorage.setItem(
-          'agricycle_selected_pathway_id',
-          result.primaryRecommendation.pathway.id
-        );
-      }
-      // Auto-set default nearest resource if none selected
-      if (!selectedResourceId && result.primaryRecommendation.nearestResource) {
-        setSelectedResourceIdState(result.primaryRecommendation.nearestResource.id);
-        localStorage.setItem(
-          'agricycle_selected_resource_id',
-          result.primaryRecommendation.nearestResource.id
-        );
-      }
-    } else {
-      setDecisionResult(null);
-      setSelectedPathwayIdState(null);
-      setSelectedResourceIdState(null);
-      localStorage.removeItem('agricycle_selected_pathway_id');
-      localStorage.removeItem('agricycle_selected_resource_id');
+    const result = currentAssessment ? evaluateAssessment(currentAssessment) : null;
+    setDecisionResult(result);
+    const currentPathway = result?.alternativeOptions.find(option => option.pathway.id === selectedPathwayId);
+    const pathway = currentPathway ?? result?.primaryRecommendation;
+    const nextPathwayId = pathway?.pathway.id ?? null;
+    const selectedResource = SEED_RESOURCES.find(resource => resource.id === selectedResourceId);
+    const nextResourceId = nextPathwayId && selectedResource?.supportedPathways.some(id => id === nextPathwayId)
+      ? selectedResource.id : pathway?.nearestResource?.id ?? null;
+    setSelectedPathwayIdState(nextPathwayId);
+    setSelectedResourceIdState(nextResourceId);
+    if (nextPathwayId) localStorage.setItem('agricycle_selected_pathway_id', nextPathwayId);
+    else localStorage.removeItem('agricycle_selected_pathway_id');
+    if (nextResourceId) localStorage.setItem('agricycle_selected_resource_id', nextResourceId);
+    else localStorage.removeItem('agricycle_selected_resource_id');
+    if (!nextPathwayId) {
+      setChecklist([]);
+      localStorage.removeItem('agricycle_checklist_steps');
     }
   }, [currentAssessment]);
 

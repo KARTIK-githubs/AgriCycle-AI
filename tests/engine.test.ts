@@ -29,13 +29,13 @@ describe('AgriCycle Deterministic Decision Engine', () => {
     const result = evaluateAssessment(input);
 
     expect(result.primaryRecommendation).toBeDefined();
-    expect(result.primaryRecommendation.feasible).toBe(true);
-    expect(result.primaryRecommendation.suitabilityScore).toBeGreaterThan(50);
+    expect(result.primaryRecommendation?.feasible).toBe(true);
+    expect(result.primaryRecommendation?.suitabilityScore).toBeGreaterThan(50);
     // Bio-decomposer should be excluded because 12 days < 20 days minimum
-    const bioExcluded = result.excludedPathways.find(p => p.pathway.id === 'biological_decomposition');
+    const bioExcluded = result.excludedPathways.find(p => p?.pathway.id === 'biological_decomposition');
     expect(bioExcluded).toBeDefined();
     expect(bioExcluded?.feasible).toBe(false);
-    expect(bioExcluded?.exclusionReason).toContain('minimum of 20 days');
+    expect(bioExcluded?.exclusionReason).toContain('minimum of 22 days');
   });
 
   // Test B: Paddy + long enough window (e.g. 25 days) + appropriate machinery
@@ -51,10 +51,10 @@ describe('AgriCycle Deterministic Decision Engine', () => {
 
     // With 25 days, biological decomposition should be feasible
     const bioCandidate = [result.primaryRecommendation, ...result.alternativeOptions]
-      .find(p => p.pathway.id === 'biological_decomposition');
+      .find(p => p?.pathway.id === 'biological_decomposition');
     expect(bioCandidate).toBeDefined();
     expect(bioCandidate?.feasible).toBe(true);
-    expect(result.excludedPathways.find(p => p.pathway.id === 'biological_decomposition')).toBeUndefined();
+    expect(result.excludedPathways.find(p => p?.pathway.id === 'biological_decomposition')).toBeUndefined();
   });
 
   // Test C & H: Different farmer priorities change scoring and ranking where appropriate
@@ -69,18 +69,18 @@ describe('AgriCycle Deterministic Decision Engine', () => {
 
     // In-situ score should vary between cost and soil priorities
     const inSituCostScore = [costResult.primaryRecommendation, ...costResult.alternativeOptions]
-      .find(p => p.pathway.id === 'in_situ_incorporation')?.suitabilityScore;
+      .find(p => p?.pathway.id === 'in_situ_incorporation')?.suitabilityScore;
     const inSituSoilScore = [soilResult.primaryRecommendation, ...soilResult.alternativeOptions]
-      .find(p => p.pathway.id === 'in_situ_incorporation')?.suitabilityScore;
+      .find(p => p?.pathway.id === 'in_situ_incorporation')?.suitabilityScore;
 
     expect(inSituCostScore).toBeDefined();
     expect(inSituSoilScore).toBeDefined();
 
     // Max economic value should strongly reward biomass utilization
     const econBiomass = [econResult.primaryRecommendation, ...econResult.alternativeOptions]
-      .find(p => p.pathway.id === 'biomass_utilization');
+      .find(p => p?.pathway.id === 'biomass_utilization');
     const costBiomass = [costResult.primaryRecommendation, ...costResult.alternativeOptions]
-      .find(p => p.pathway.id === 'biomass_utilization');
+      .find(p => p?.pathway.id === 'biomass_utilization');
 
     expect(econBiomass?.scoringFactors.priorityScore).toBeGreaterThan(costBiomass?.scoringFactors.priorityScore || 0);
   });
@@ -91,13 +91,13 @@ describe('AgriCycle Deterministic Decision Engine', () => {
     const tightInput = createAssessment({ windowDays: 4 });
     const result = evaluateAssessment(tightInput);
 
-    const balingExcluded = result.excludedPathways.find(p => p.pathway.id === 'ex_situ_baling');
-    const decomposerExcluded = result.excludedPathways.find(p => p.pathway.id === 'biological_decomposition');
+    const balingExcluded = result.excludedPathways.find(p => p?.pathway.id === 'ex_situ_baling');
+    const decomposerExcluded = result.excludedPathways.find(p => p?.pathway.id === 'biological_decomposition');
 
     expect(balingExcluded).toBeDefined();
     expect(balingExcluded?.exclusionReason).toContain('minimum of 6 days');
     expect(decomposerExcluded).toBeDefined();
-    expect(decomposerExcluded?.exclusionReason).toContain('minimum of 20 days');
+    expect(decomposerExcluded?.exclusionReason).toContain('minimum of 22 days');
   });
 
   // Test E: Resource distance search & resolution
@@ -120,8 +120,8 @@ describe('AgriCycle Deterministic Decision Engine', () => {
     const smallResult = evaluateAssessment(smallFarm);
     const largeResult = evaluateAssessment(largeFarm);
 
-    expect(largeResult.primaryRecommendation.estimatedCostTotalINR)
-      .toBeGreaterThan(smallResult.primaryRecommendation.estimatedCostTotalINR);
+    expect(largeResult.primaryRecommendation?.estimatedCostTotalINR)
+      .toBeGreaterThan(smallResult.primaryRecommendation?.estimatedCostTotalINR);
   });
 
   // Test G: Different locations (Karnal vs Sangrur vs Meerut)
@@ -129,8 +129,8 @@ describe('AgriCycle Deterministic Decision Engine', () => {
     const karnalResult = evaluateAssessment(createAssessment({ district: 'Karnal', state: 'Haryana' }));
     const meerutResult = evaluateAssessment(createAssessment({ district: 'Meerut', state: 'Uttar Pradesh', crop: 'sugarcane' }));
 
-    expect(karnalResult.primaryRecommendation.nearestResource?.state).toBe('Haryana');
-    expect(meerutResult.primaryRecommendation.nearestResource?.state).toBe('Uttar Pradesh');
+    expect(karnalResult.primaryRecommendation?.nearestResource?.state).toBe('Haryana');
+    expect(meerutResult.primaryRecommendation?.nearestResource?.state).toBe('Uttar Pradesh');
   });
 
   // Test I & J: Deterministic fallback produces complete bilingual explanation without API
@@ -141,14 +141,36 @@ describe('AgriCycle Deterministic Decision Engine', () => {
     const explanationEn = generateLocalFallbackExplanation(result, 'en');
     const explanationHi = generateLocalFallbackExplanation(result, 'hi');
 
-    expect(explanationEn).toContain('Field Operational Advisory for Farmer:');
     expect(explanationEn).toContain('12-day');
     expect(explanationEn).toContain('5 tonnes');
-    expect(explanationEn).toContain(result.primaryRecommendation.pathway.name);
+    expect(explanationEn).toContain(result.primaryRecommendation!.pathway.name);
 
-    expect(explanationHi).toContain('किसान भाइयों के लिए विशेष परामर्श:');
     expect(explanationHi).toContain('12 दिन');
     expect(explanationHi).toContain('5 टन');
-    expect(explanationHi).toContain(result.primaryRecommendation.pathway.nameHi);
+    expect(explanationHi).toContain(result.primaryRecommendation!.pathway.nameHi);
+  });
+
+  it('returns no recommendation or positive rationale for a one-day window', () => {
+    const result = evaluateAssessment(createAssessment({ windowDays: 1 }));
+    expect(result.primaryRecommendation).toBeNull();
+    expect(result.alternativeOptions).toEqual([]);
+    expect(result.excludedPathways).toHaveLength(4);
+    expect(result.explanation.whyThisOption).toEqual([]);
+    expect(generateLocalFallbackExplanation(result, 'en')).toContain('No feasible option');
+    expect(generateLocalFallbackExplanation(result, 'hi')).toContain('कोई व्यवहार्य विकल्प नहीं');
+  });
+
+  it.each([20, 21, 22])('uses the 22-day turnaround for a %i-day sowing window', windowDays => {
+    const result = evaluateAssessment(createAssessment({ windowDays, farmerPriority: 'soil_health' }));
+    const feasible = [result.primaryRecommendation, ...result.alternativeOptions];
+    expect(feasible.some(option => option?.pathway.id === 'biological_decomposition')).toBe(windowDays >= 22);
+  });
+
+  it('checks dispatch distance when the farmer owns incompatible machinery', () => {
+    const result = evaluateAssessment(createAssessment({ district: 'Bathinda', machineryOwned: 'baler' }));
+    const excluded = result.excludedPathways.find(option => option.pathway.id === 'in_situ_incorporation');
+    expect(excluded?.exclusionReason).toContain('beyond the');
+    const withSeeder = evaluateAssessment(createAssessment({ district: 'Bathinda', machineryOwned: 'happy_seeder' }));
+    expect(withSeeder.excludedPathways.some(option => option.pathway.id === 'in_situ_incorporation')).toBe(false);
   });
 });

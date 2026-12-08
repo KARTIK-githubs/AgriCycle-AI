@@ -61,7 +61,10 @@ export const ComparePage: React.FC = () => {
   }
 
   const { primaryRecommendation, alternativeOptions, excludedPathways } = decisionResult;
-  const allFeasible: ScoredPathway[] = [primaryRecommendation, ...alternativeOptions];
+  const allFeasible: ScoredPathway[] = primaryRecommendation ? [primaryRecommendation, ...alternativeOptions] : [];
+  if (!primaryRecommendation) {
+    return <Container className="py-10"><Link className="underline" to="/recommendation">{lang === 'hi' ? 'अस्वीकृत विकल्पों के कारण देखें' : 'No feasible option. View exclusion reasons.'}</Link></Container>;
+  }
 
   const handleSelectPathway = (pathwayId: string) => {
     setSelectedPathwayId(pathwayId);
@@ -364,9 +367,10 @@ export const ComparePage: React.FC = () => {
                         <div>
                           <div className="font-semibold text-stone-900">
                             {lang === 'hi' ? sp.nearestResource.nameHi : sp.nearestResource.name}
+                            {sp.nearestResource.verificationStatus === 'demonstration_sample' && (lang === 'hi' ? ' (नमूना)' : ' (demo)')}
                           </div>
                           <div className="text-xs text-stone-600 mt-0.5">
-                            📍 {lang === 'hi' ? 'दूरी लगभग' : 'Approx.'} {sp.distanceKm} km ({sp.nearestResource.village})
+                            📍 {lang === 'hi' ? 'दूरी लगभग' : 'Approx.'} {sp.distanceKm} km ({lang === 'hi' ? 'जिला केंद्र से सीधी दूरी' : 'straight-line from district centre'})
                           </div>
                         </div>
                       ) : (
@@ -522,9 +526,10 @@ export const ComparePage: React.FC = () => {
                     <div className="text-xs text-stone-700 mb-3 p-2.5 rounded bg-white border border-stone-200">
                       <div className="font-semibold text-stone-900">
                         📍 {lang === 'hi' ? sp.nearestResource.nameHi : sp.nearestResource.name}
+                            {sp.nearestResource.verificationStatus === 'demonstration_sample' && (lang === 'hi' ? ' (नमूना)' : ' (demo)')}
                       </div>
                       <div className="text-[11px] text-stone-500">
-                        {lang === 'hi' ? 'दूरी लगभग' : 'Approx.'} {sp.distanceKm} km ({sp.nearestResource.village})
+                        {lang === 'hi' ? 'दूरी लगभग' : 'Approx.'} {sp.distanceKm} km ({lang === 'hi' ? 'जिला केंद्र से सीधी दूरी' : 'straight-line from district centre'})
                       </div>
                     </div>
                   )}

@@ -106,12 +106,12 @@ describe('Phase 4: Spatial Resources & Pathway Comparison Tests', () => {
 
     const result = evaluateAssessment(sampleInput);
     expect(result.primaryRecommendation).toBeDefined();
-    expect(result.primaryRecommendation.nearestResource).toBeDefined();
-    expect(result.primaryRecommendation.distanceKm).toBeGreaterThan(0);
+    expect(result.primaryRecommendation?.nearestResource).toBeDefined();
+    expect(result.primaryRecommendation?.distanceKm).toBeGreaterThan(0);
 
     // Suitability Score should be 0-100
-    expect(result.primaryRecommendation.suitabilityScore).toBeGreaterThan(0);
-    expect(result.primaryRecommendation.suitabilityScore).toBeLessThanOrEqual(100);
+    expect(result.primaryRecommendation?.suitabilityScore).toBeGreaterThan(0);
+    expect(result.primaryRecommendation?.suitabilityScore).toBeLessThanOrEqual(100);
 
     // Check that excluded pathways have reasons
     result.excludedPathways.forEach((ep) => {
